@@ -1,0 +1,40 @@
+{
+  "eta_challenger_best": {
+    "model": "MLP Regressor (64, 32) [alpha=0.1]",
+    "cv_rmse_mean": 4.970658496208803,
+    "cv_rmse_std": 0.11837221105507385,
+    "test_rmse": 5.060141068131113,
+    "test_mae": 3.678114900127225,
+    "test_r2": 0.8822944192830307,
+    "within_5min_pct": 73.49498327759197,
+    "epochs": 61,
+    "latency_ms_1k": 3.866112040191107
+  },
+  "eta_tabular_champion_test": {
+    "model": "Ridge Regression (Default)",
+    "test_rmse": 4.915913837364184,
+    "test_mae": 3.532551477553247,
+    "test_r2": 0.8889086280889561,
+    "latency_ms_1k": 5.711588628735529
+  },
+  "eta_promoted_model": "Ridge Regression (Default)",
+  "cancellation_challenger_best": {
+    "model": "MLP Classifier (64, 32) [alpha=0.5]",
+    "cv_pr_auc_mean": 0.1921037809354018,
+    "cv_pr_auc_std": 0.10202558063787498,
+    "cv_roc_auc_mean": 0.6788414527867779,
+    "test_pr_auc": 0.3018902789560549,
+    "test_roc_auc": 0.8020803944199832,
+    "test_brier": 0.053472574916015835,
+    "epochs": 50,
+    "latency_ms_1k": 3.797583611954894
+  },
+  "cancellation_tabular_champion_test": {
+    "model": "Logistic Regression (Balanced) + Sigmoid Calibration",
+    "test_pr_auc": 0.31951311778005664,
+    "test_roc_auc": 0.8128186494535402,
+    "test_brier": 0.05259992181718478,
+    "latency_ms_1k": 24.18404682275133
+  },
+  "cancellation_promoted_model": "Logistic Regression (Balanced) + Sigmoid Calibration"
+}
