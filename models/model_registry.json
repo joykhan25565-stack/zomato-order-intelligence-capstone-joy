@@ -1,0 +1,51 @@
+{
+  "registry_version": "1.0.0",
+  "generated_at_utc": "2026-12-02T13:15:35.833172+00:00",
+  "promotion_status": "APPROVED_FOR_PRODUCTION",
+  "latency_benchmark_ms": {
+    "mean": 81.481,
+    "p50": 77.559,
+    "p95": 90.554
+  },
+  "quality_gates": [
+    {
+      "gate_name": "ETA Regressor Test RMSE <= 5.50 min",
+      "observed": "4.9159 min",
+      "threshold": "<= 5.5000 min",
+      "passed": true
+    },
+    {
+      "gate_name": "Cancellation Classifier Test PR-AUC >= 0.25",
+      "observed": "0.3195",
+      "threshold": ">= 0.2500",
+      "passed": true
+    },
+    {
+      "gate_name": "Cancellation Calibrated Brier Score <= 0.08",
+      "observed": "0.0526",
+      "threshold": "<= 0.0800",
+      "passed": true
+    },
+    {
+      "gate_name": "Unified /predict/order P95 Latency <= 200.0 ms",
+      "observed": "90.55 ms",
+      "threshold": "<= 200.00 ms",
+      "passed": true
+    },
+    {
+      "gate_name": "All 7 Model Artifacts Present & Serializable",
+      "observed": "7 / 7 loaded",
+      "threshold": "7 / 7",
+      "passed": true
+    }
+  ],
+  "artifacts": {
+    "eta_regressor": "models/eta_regressor.joblib",
+    "cancellation_classifier": "models/cancellation_classifier.joblib",
+    "segmentation_model": "models/segmentation_model.joblib",
+    "anomaly_detector": "models/anomaly_detector.joblib",
+    "recommender_model": "models/recommender_model.joblib",
+    "ticket_classifier": "models/ticket_classifier.joblib",
+    "help_center_rag": "models/help_center_rag.joblib"
+  }
+}
