@@ -1,106 +1,74 @@
-"""Leak-free feature engineering and preprocessing utilities for Part B & Part E."""
+"""Shared feature engineering function embedded inside saved sklearn pipelines."""
 
+from __future__ import annotations
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-NUMERIC_FEATURES = [
+LEAKY_EXCLUDED_FEATURES = ["prep_time_min", "rider_load"]
+
+MODEL_NUMERIC_FEATURES = [
     "items",
     "order_value_inr",
     "distance_km",
-    "prep_time_min",
-    "rider_load",
     "promo_used",
-    "is_value_outlier",
-    "rating",
-    "avg_prep_min",
-    "price_tier",
-    "monthly_orders",
-    "avg_order_value_inr",
-    "promo_share",
-    "late_night_share",
     "order_hour",
-    "day_of_week",
     "is_weekend",
-    "is_peak_hour",
-    "prep_diff",
-    "prep_ratio",
-    "dist_x_load",
-    "is_bad_weather",
-    "dist_x_weather",
+    "is_peak_dinner",
     "value_per_item",
-    "val_vs_cust_avg",
+    "log_order_value",
+    "restaurant_freq",
 ]
 
-CATEGORICAL_FEATURES = [
-    "city",
-    "weather",
-    "payment_mode",
-    "cuisine",
-]
-
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+MODEL_CATEGORICAL_FEATURES = ["city", "weather", "payment_mode"]
+ALL_MODEL_FEATURES = MODEL_NUMERIC_FEATURES + MODEL_CATEGORICAL_FEATURES
 
 
-def engineer_order_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Create pre-order temporal and operational interaction features without leakage."""
+def build_features(
+    df: pd.DataFrame, freq_counts: dict[int, int] | None = None
+) -> pd.DataFrame:
+    """Deterministic feature builder shared identically between training and serving."""
     out = df.copy()
-    ts = pd.to_datetime(out["order_ts"])
+    if "order_ts" in out.columns:
+        ts = pd.to_datetime(out["order_ts"], errors="coerce")
+        out["order_hour"] = ts.dt.hour.fillna(20).astype(float)
+        out["is_weekend"] = (ts.dt.dayofweek.fillna(0) >= 5).astype(float)
+    else:
+        out["order_hour"] = 20.0
+        out["is_weekend"] = 0.0
 
-    out["order_hour"] = ts.dt.hour.astype(int)
-    out["day_of_week"] = ts.dt.dayofweek.astype(int)
-    out["is_weekend"] = (out["day_of_week"] >= 5).astype(int)
-    out["is_peak_hour"] = ((out["order_hour"] >= 19) & (out["order_hour"] <= 21)).astype(int)
+    out["is_peak_dinner"] = (
+        (out["order_hour"] >= 19.0) & (out["order_hour"] <= 22.0)
+    ).astype(float)
 
-    out["prep_diff"] = out["prep_time_min"] - out["avg_prep_min"]
-    out["prep_ratio"] = out["prep_time_min"] / out["avg_prep_min"].clip(lower=1.0)
-    out["dist_x_load"] = out["distance_km"] * out["rider_load"]
-    out["is_bad_weather"] = out["weather"].isin(["rain", "heavy_rain"]).astype(int)
-    out["dist_x_weather"] = out["distance_km"] * out["is_bad_weather"]
-    out["value_per_item"] = out["order_value_inr"] / out["items"].clip(lower=1)
-    out["val_vs_cust_avg"] = out["order_value_inr"] / out["avg_order_value_inr"].clip(lower=1.0)
+    items = pd.to_numeric(out["items"], errors="coerce").fillna(1.0).clip(lower=1.0)
+    val = pd.to_numeric(out["order_value_inr"], errors="coerce").fillna(0.0).clip(lower=0.0)
+    dist = pd.to_numeric(out["distance_km"], errors="coerce").fillna(0.0).clip(lower=0.0)
+    promo = pd.to_numeric(out["promo_used"], errors="coerce").fillna(0.0)
 
-    return out
+    out["items"] = items
+    out["order_value_inr"] = val
+    out["distance_km"] = dist
+    out["promo_used"] = promo
+    out["value_per_item"] = val / items
+    out["log_order_value"] = np.log1p(val)
 
+    fmap = freq_counts or {}
+    if "restaurant_id" in out.columns:
+        out["restaurant_freq"] = (
+            pd.to_numeric(out["restaurant_id"], errors="coerce")
+            .fillna(-1)
+            .astype(int)
+            .map(fmap)
+            .fillna(1.0)
+            .astype(float)
+        )
+    else:
+        out["restaurant_freq"] = 1.0
 
-def load_enriched_splits(
-    train_path: str = "data/train_imputed.csv",
-    test_path: str = "data/test_imputed.csv",
-    restaurants_path: str = "data/restaurants.csv",
-    customers_path: str = "data/customers.csv",
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load imputed train/test splits, merge dimension tables, and engineer features."""
-    train_df = pd.read_csv(train_path)
-    test_df = pd.read_csv(test_path)
-    restaurants = pd.read_csv(restaurants_path)
-    customers = pd.read_csv(customers_path).drop(columns=["city"])
+    for col in MODEL_CATEGORICAL_FEATURES:
+        if col not in out.columns:
+            out[col] = "missing"
+        else:
+            out[col] = out[col].fillna("missing").replace({"": "missing"}).astype(str)
 
-    train_enriched = (
-        train_df.merge(restaurants, on="restaurant_id", how="left")
-        .merge(customers, on="customer_id", how="left")
-    )
-    test_enriched = (
-        test_df.merge(restaurants, on="restaurant_id", how="left")
-        .merge(customers, on="customer_id", how="left")
-    )
-
-    train_enriched = engineer_order_features(train_enriched)
-    test_enriched = engineer_order_features(test_enriched)
-
-    return train_enriched, test_enriched
-
-
-def build_preprocessor() -> ColumnTransformer:
-    """Build fit-on-train-only ColumnTransformer for numeric and categorical features."""
-    return ColumnTransformer(
-        transformers=[
-            ("num", StandardScaler(), NUMERIC_FEATURES),
-            (
-                "cat",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
-                CATEGORICAL_FEATURES,
-            ),
-        ],
-        remainder="drop",
-    )
+    return out[ALL_MODEL_FEATURES]

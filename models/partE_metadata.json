@@ -1,0 +1,5 @@
+{
+  "eta_model_version": "eta-ridge-v1.0.0",
+  "cancel_model_version": "cancel-logreg-v1.0.0",
+  "cancel_threshold": 0.12
+}
