@@ -1,10 +1,11 @@
 __pycache__/
 *.py[cod]
-*$py.class
-venv/
 .venv/
-chroma_store/
+venv/
+env/
+chroma_db/
+.chroma/
 logs/
+*.jsonl
 .pytest_cache/
-.ipynb_checkpoints/
 .DS_Store
